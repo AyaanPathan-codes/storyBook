@@ -1,15 +1,15 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Loader2, Eye, EyeOff, X } from "lucide-react";
-import type { InputFieldProps } from "./InputField.types.ts";
+import type { InputFieldProps } from "./InputField.types";
 import "../../index.css";
 
 const InputField: React.FC<InputFieldProps> = ({
-  value = "",
+  value,
   onChange,
   label,
   placeholder,
   helperText,
-  errorMessage,
+  errorMessage = "This field is required",
   disabled,
   invalid,
   loading,
@@ -19,6 +19,15 @@ const InputField: React.FC<InputFieldProps> = ({
   passwordToggle,
 }) => {
   const [showPassword, setShowPassword] = useState(false);
+  const [isTouched, setIsTouched] = useState(false);
+  const [internalValue, setInternalValue] = useState(value ?? "");
+
+ 
+  useEffect(() => {
+    if (value !== undefined) {
+      setInternalValue(value);
+    }
+  }, [value]);
 
   const baseStyles = "w-full rounded-xl focus:outline-none transition px-3";
   const sizeStyles = {
@@ -32,22 +41,49 @@ const InputField: React.FC<InputFieldProps> = ({
     ghost: "bg-transparent border-b border-gray-300 focus:border-blue-500",
   };
 
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setIsTouched(true);
+    setInternalValue(e.target.value); // update local value
+    onChange?.(e); // notify parent if controlled
+  };
+
+  const handleClear = () => {
+    setIsTouched(true);
+    setInternalValue("");
+    onChange?.({
+      target: { value: "" },
+      currentTarget: { value: "" },
+    } as React.ChangeEvent<HTMLInputElement>);
+  };
+
+  const handleBlur = () => setIsTouched(true);
+
+
+const shouldShowError = invalid && !internalValue;
+
+
   return (
     <div className="flex flex-col gap-1 w-full">
-      {label && <label className="text-sm font-medium">{label}</label>}
+      {label && (
+        <label htmlFor={label} className="text-sm font-medium">
+          {label}
+        </label>
+      )}
 
       <div className="relative flex items-center">
         <input
+          id={label}
           type={passwordToggle && !showPassword ? "password" : "text"}
-          value={value}
-          onChange={onChange}
+          value={internalValue}
+          onChange={handleInputChange}
+          onBlur={handleBlur}
           placeholder={placeholder}
           disabled={disabled}
           className={`
             ${baseStyles}
             ${sizeStyles[size]}
             ${variantStyles[variant]}
-            ${invalid ? "border-red-500 focus:ring-red-500" : ""}
+            ${shouldShowError ? "border-red-500 focus:ring-red-500" : ""}
             ${disabled ? "opacity-50 cursor-not-allowed" : ""}
           `}
         />
@@ -58,15 +94,15 @@ const InputField: React.FC<InputFieldProps> = ({
         )}
 
         {/* Clear button */}
-       {clearable && value && !disabled && (
-  <button
-    type="button"
-    onClick={() => onChange && onChange({ target: { value: "" } } as any)}
-    className="absolute right-2 text-gray-500 hover:text-black"
-  >
-    <X size={16} />
-  </button>
-)}
+        {clearable && internalValue && !disabled && (
+          <button
+            type="button"
+            onClick={handleClear}
+            className="absolute right-2 text-gray-500 hover:text-black"
+          >
+            <X size={16} />
+          </button>
+        )}
 
         {/* Password toggle */}
         {passwordToggle && (
@@ -81,7 +117,7 @@ const InputField: React.FC<InputFieldProps> = ({
       </div>
 
       {/* Helper or Error text */}
-      {errorMessage ? (
+      {shouldShowError ? (
         <p className="text-xs text-red-500">{errorMessage}</p>
       ) : (
         helperText && <p className="text-xs text-gray-500">{helperText}</p>
